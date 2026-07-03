@@ -1,0 +1,913 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="A mobile game that teaches Americans how to play cricket through baseball analogies, then lets you bat against a robot team.">
+<title>Sticky Wicket &#8212; Cricket for American Sports Fans</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>&#127951;</text></svg>">
+</head>
+<body>
+<style>
+  :root{
+    --turf:#275E3E;
+    --turf-deep:#1C4630;
+    --pitch:#D2B078;
+    --pitch-deep:#B8955C;
+    --cream:#F5EFDF;
+    --cream-dim:#E8DFC8;
+    --cherry:#C03A2B;
+    --cherry-deep:#93281C;
+    --amber:#E9B84C;
+    --ink:#16231B;
+    --ink-soft:#2A3A2E;
+    --display:'Avenir Next Condensed','Arial Narrow','Helvetica Neue',Arial,sans-serif;
+    --body:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;
+    --mono:ui-monospace,'SF Mono',Menlo,Consolas,monospace;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%}
+  body{
+    background:var(--turf-deep);
+    background-image:repeating-linear-gradient(90deg,rgba(255,255,255,.025) 0 44px,rgba(0,0,0,.045) 44px 88px);
+    font-family:var(--body);
+    color:var(--cream);
+    display:flex;justify-content:center;
+    overflow-x:hidden;
+  }
+  #app{
+    width:100%;max-width:440px;
+    min-height:100dvh;
+    display:flex;flex-direction:column;
+    position:relative;
+    padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+  }
+  .screen{display:none;flex-direction:column;flex:1;min-height:100dvh}
+  .screen.active{display:flex}
+  button{font-family:inherit;cursor:pointer;border:none;color:inherit;background:none}
+  button:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+
+  /* ============ shared bits ============ */
+  .eyebrow{
+    font-family:var(--display);font-weight:700;text-transform:uppercase;
+    letter-spacing:.22em;font-size:12px;color:var(--amber);
+  }
+  .btn{
+    font-family:var(--display);font-weight:700;text-transform:uppercase;letter-spacing:.12em;
+    border-radius:10px;padding:16px 22px;font-size:19px;
+    transition:transform .08s ease,box-shadow .08s ease;
+    touch-action:manipulation;user-select:none;-webkit-user-select:none;
+  }
+  .btn:active{transform:translateY(2px)}
+  .btn-red{
+    background:linear-gradient(180deg,var(--cherry),var(--cherry-deep));
+    color:var(--cream);
+    box-shadow:0 4px 0 #6E1D13,0 8px 18px rgba(0,0,0,.35);
+  }
+  .btn-red:active{box-shadow:0 2px 0 #6E1D13,0 4px 10px rgba(0,0,0,.3)}
+  .btn-cream{
+    background:linear-gradient(180deg,var(--cream),var(--cream-dim));
+    color:var(--ink);
+    box-shadow:0 4px 0 #B8AE93,0 8px 18px rgba(0,0,0,.3);
+  }
+  .btn-cream:active{box-shadow:0 2px 0 #B8AE93,0 4px 10px rgba(0,0,0,.25)}
+  .btn-ghost{
+    color:var(--cream);opacity:.75;font-size:14px;letter-spacing:.14em;
+    padding:12px 16px;font-family:var(--display);font-weight:700;text-transform:uppercase;
+  }
+  .btn-ghost:active{opacity:1}
+  .topbar{
+    display:flex;align-items:center;justify-content:space-between;
+    padding:14px 18px 6px;
+  }
+  .topbar .eyebrow{color:var(--cream);opacity:.6}
+
+  /* ============ HOME ============ */
+  #screen-home{justify-content:space-between;text-align:center}
+  .home-top{padding:34px 24px 0;flex:1;display:flex;flex-direction:column;justify-content:center}
+  .marquee{
+    margin:0 auto;max-width:360px;
+    background:var(--ink);
+    border:3px solid var(--amber);
+    border-radius:14px;
+    padding:26px 20px 22px;
+    box-shadow:0 10px 30px rgba(0,0,0,.45), inset 0 0 40px rgba(0,0,0,.6);
+    position:relative;
+  }
+  .marquee::before,.marquee::after{
+    content:"";position:absolute;top:-8px;width:10px;height:10px;border-radius:50%;
+    background:var(--amber);box-shadow:0 0 10px var(--amber);
+  }
+  .marquee::before{left:22px}
+  .marquee::after{right:22px}
+  .marquee h1{
+    font-family:var(--display);font-weight:700;text-transform:uppercase;
+    font-size:clamp(44px,13vw,58px);line-height:.95;letter-spacing:.03em;
+    color:var(--amber);
+    text-shadow:0 0 18px rgba(233,184,76,.45);
+    text-wrap:balance;
+  }
+  .marquee .sub{
+    margin-top:12px;font-family:var(--mono);font-size:12.5px;letter-spacing:.06em;
+    color:var(--cream);opacity:.85;
+  }
+  .home-ball{
+    width:74px;height:74px;margin:30px auto 0;border-radius:50%;
+    background:radial-gradient(circle at 32% 30%,#E2604F,var(--cherry) 55%,var(--cherry-deep));
+    box-shadow:0 10px 24px rgba(0,0,0,.4), inset -6px -8px 14px rgba(0,0,0,.3);
+    position:relative;
+    animation:homeball 3.2s ease-in-out infinite;
+  }
+  .home-ball::before{
+    content:"";position:absolute;inset:8px;border-radius:50%;
+    border:2px dashed rgba(245,239,223,.85);
+    border-left-color:transparent;border-right-color:transparent;
+    transform:rotate(24deg);
+  }
+  @keyframes homeball{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-14px) rotate(18deg)}}
+  .home-menu{padding:0 28px 40px;display:flex;flex-direction:column;gap:14px}
+  .home-menu .btn{width:100%;font-size:21px;padding:19px 22px}
+  .home-menu .hint{font-size:13px;opacity:.65;line-height:1.5;margin-top:4px}
+
+  /* ============ LEARN ============ */
+  #screen-learn{background:var(--cream);color:var(--ink)}
+  #screen-learn .topbar .eyebrow{color:var(--ink);opacity:.55}
+  .deck{flex:1;display:flex;flex-direction:column;padding:6px 22px 26px;max-width:440px}
+  .progress{display:flex;gap:7px;justify-content:center;padding:10px 0 18px}
+  .progress i{
+    width:9px;height:9px;border-radius:50%;background:#CFC5A9;transition:all .2s;
+  }
+  .progress i.done{background:var(--turf)}
+  .progress i.now{background:var(--cherry);transform:scale(1.35)}
+  .card{
+    background:#fff;
+    border:1px solid #DDD3B8;
+    border-radius:16px;
+    box-shadow:0 6px 0 #DDD3B8,0 14px 30px rgba(60,50,20,.12);
+    padding:26px 24px 28px;
+    display:flex;flex-direction:column;gap:14px;
+    animation:cardin .28s ease;
+  }
+  @keyframes cardin{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+  .card .tag{
+    font-family:var(--display);font-weight:700;text-transform:uppercase;
+    letter-spacing:.2em;font-size:11.5px;color:var(--cherry);
+  }
+  .card h2{
+    font-family:var(--display);font-weight:700;text-transform:uppercase;
+    font-size:30px;line-height:1.02;letter-spacing:.02em;color:var(--ink);
+    text-wrap:balance;
+  }
+  .card p{font-size:16px;line-height:1.6;color:var(--ink-soft);max-width:62ch}
+  .card p b{color:var(--ink)}
+  .card .analogy{
+    background:var(--cream);
+    border-left:4px solid var(--amber);
+    border-radius:0 10px 10px 0;
+    padding:13px 15px;
+    font-size:14.5px;line-height:1.55;color:var(--ink-soft);
+  }
+  .card .analogy b{color:var(--cherry-deep)}
+  .card .art{margin:2px auto;display:block}
+  .deck-nav{display:flex;gap:12px;margin-top:auto;padding-top:20px}
+  .deck-nav .btn{flex:1;font-size:17px;padding:15px 18px}
+  .deck-nav .btn-back{flex:0 0 auto;background:transparent;color:var(--ink);opacity:.55;box-shadow:none;padding:15px 14px}
+  .deck-nav .btn-back:disabled{opacity:.18;cursor:default}
+
+  /* quiz */
+  .quiz-q{font-family:var(--display);font-weight:700;font-size:24px;line-height:1.15;text-transform:uppercase;letter-spacing:.02em;text-wrap:balance}
+  .quiz-opts{display:flex;flex-direction:column;gap:10px;margin-top:6px}
+  .quiz-opt{
+    text-align:left;font-size:15.5px;line-height:1.4;color:var(--ink);
+    background:var(--cream);border:2px solid #DDD3B8;border-radius:10px;
+    padding:13px 15px;transition:all .12s;
+  }
+  .quiz-opt:not(:disabled):active{transform:scale(.985)}
+  .quiz-opt.right{background:#E4F0E4;border-color:var(--turf);font-weight:600}
+  .quiz-opt.wrong{background:#F6E4E1;border-color:var(--cherry);opacity:.8}
+  .quiz-explain{
+    font-size:14.5px;line-height:1.55;color:var(--ink-soft);
+    background:var(--cream);border-radius:10px;padding:12px 14px;
+    animation:cardin .25s ease;
+  }
+  .quiz-explain b{color:var(--turf)}
+
+  /* ============ PLAY ============ */
+  #screen-play{background:linear-gradient(180deg,#1A3D2A 0%,var(--turf) 30%,var(--turf) 100%)}
+  .scorebar{
+    margin:8px 16px 0;
+    background:var(--ink);
+    border:2px solid rgba(233,184,76,.55);
+    border-radius:12px;
+    padding:10px 16px;
+    display:flex;align-items:center;justify-content:space-between;
+    box-shadow:inset 0 0 24px rgba(0,0,0,.5);
+  }
+  .scorebar .cell{display:flex;flex-direction:column;align-items:center;gap:2px}
+  .scorebar .lbl{
+    font-family:var(--display);font-weight:700;text-transform:uppercase;
+    letter-spacing:.18em;font-size:9.5px;color:var(--cream);opacity:.6;
+  }
+  .scorebar .val{
+    font-family:var(--mono);font-variant-numeric:tabular-nums;
+    font-size:22px;font-weight:700;color:var(--amber);
+    text-shadow:0 0 10px rgba(233,184,76,.4);
+  }
+  .scorebar .val.small{font-size:16px;padding-top:3px}
+  .outs{display:flex;gap:5px;padding-top:6px}
+  .outs i{
+    width:12px;height:12px;border-radius:50%;
+    border:2px solid var(--amber);
+  }
+  .outs i.gone{background:var(--cherry);border-color:var(--cherry)}
+
+  .field{
+    position:relative;flex:1;margin:12px 16px 8px;min-height:300px;
+    border-radius:16px;overflow:hidden;
+    background:
+      radial-gradient(140% 90% at 50% -18%,rgba(255,255,255,.10),transparent 60%),
+      repeating-linear-gradient(180deg,#2E6A47 0 34px,#2A6141 34px 68px);
+    border:2px solid rgba(0,0,0,.22);
+    box-shadow:inset 0 0 40px rgba(0,0,0,.28);
+  }
+  .lane{
+    position:absolute;left:50%;top:0;bottom:0;width:46%;
+    transform:translateX(-50%);
+    background:linear-gradient(180deg,var(--pitch-deep),var(--pitch) 65%);
+    clip-path:polygon(38% 0,62% 0,100% 100%,0 100%);
+    opacity:.96;
+  }
+  .lane::after{
+    content:"";position:absolute;left:12%;right:12%;bottom:52px;height:3px;
+    background:rgba(255,255,255,.75);
+    clip-path:none;
+  }
+  .stumps{
+    position:absolute;left:50%;bottom:14px;transform:translateX(-50%);
+    display:flex;gap:7px;align-items:flex-end;z-index:3;
+  }
+  .stumps b{
+    width:8px;height:52px;border-radius:4px 4px 2px 2px;
+    background:linear-gradient(180deg,#F2E2B8,#CFAF72);
+    box-shadow:0 3px 6px rgba(0,0,0,.35);
+  }
+  .stumps.smashed b{animation:smash .5s ease forwards}
+  .stumps.smashed b:nth-child(2){animation-delay:.05s}
+  .stumps.smashed b:nth-child(3){animation-delay:.02s}
+  @keyframes smash{to{transform:rotate(24deg) translate(10px,8px);opacity:.75}}
+  .zone{
+    position:absolute;left:50%;bottom:34px;transform:translate(-50%,50%);
+    width:84px;height:84px;border-radius:50%;
+    border:3px dashed rgba(245,239,223,.65);
+    z-index:2;transition:border-color .1s, box-shadow .1s;
+  }
+  .zone.hot{
+    border-color:var(--amber);border-style:solid;
+    box-shadow:0 0 22px rgba(233,184,76,.55), inset 0 0 18px rgba(233,184,76,.3);
+  }
+  #ball{
+    position:absolute;left:50%;top:0;width:34px;height:34px;margin-left:-17px;
+    border-radius:50%;z-index:4;
+    background:radial-gradient(circle at 32% 30%,#E2604F,var(--cherry) 55%,var(--cherry-deep));
+    box-shadow:0 6px 14px rgba(0,0,0,.4), inset -4px -5px 9px rgba(0,0,0,.3);
+    opacity:0;will-change:transform;
+  }
+  #ball::before{
+    content:"";position:absolute;inset:5px;border-radius:50%;
+    border:1.5px dashed rgba(245,239,223,.85);
+    border-left-color:transparent;border-right-color:transparent;
+  }
+  .linecall{
+    position:absolute;top:12px;left:0;right:0;text-align:center;z-index:5;
+    font-family:var(--display);font-weight:700;text-transform:uppercase;
+    letter-spacing:.16em;font-size:13px;color:var(--cream);
+    opacity:0;transition:opacity .15s;
+    text-shadow:0 2px 6px rgba(0,0,0,.5);
+  }
+  .linecall.show{opacity:.95}
+  .linecall .on{color:var(--amber)}
+  .linecall .off{color:#9FD8B4}
+
+  .outcome{
+    position:absolute;inset:0;z-index:8;
+    display:none;align-items:center;justify-content:center;flex-direction:column;gap:10px;
+    background:rgba(15,26,19,.78);
+    -webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);
+    text-align:center;padding:24px;
+  }
+  .outcome.show{display:flex;animation:cardin .22s ease}
+  .outcome .big{
+    font-family:var(--display);font-weight:700;text-transform:uppercase;
+    font-size:52px;line-height:1;letter-spacing:.04em;color:var(--amber);
+    text-shadow:0 0 24px rgba(233,184,76,.5);
+  }
+  .outcome .big.out{color:#F0705F;text-shadow:0 0 24px rgba(192,58,43,.6)}
+  .outcome .say{font-size:15.5px;line-height:1.55;max-width:34ch;color:var(--cream);opacity:.95}
+  .outcome .tapnext{
+    margin-top:6px;font-family:var(--display);font-weight:700;text-transform:uppercase;
+    letter-spacing:.2em;font-size:12px;color:var(--cream);opacity:.55;
+    animation:pulse 1.4s ease-in-out infinite;
+  }
+  @keyframes pulse{0%,100%{opacity:.4}50%{opacity:.85}}
+
+  .playdock{padding:6px 20px 26px;display:flex;flex-direction:column;gap:10px}
+  #btn-swing{
+    width:100%;font-size:30px;padding:22px;letter-spacing:.18em;border-radius:14px;
+  }
+  #btn-swing:disabled{filter:grayscale(.6) brightness(.75);cursor:default;transform:none}
+  .dock-hint{
+    text-align:center;font-size:12.5px;opacity:.7;line-height:1.5;min-height:2.6em;
+  }
+  .dock-hint b{color:var(--amber)}
+
+  /* overlays over whole play screen (match intro / result) */
+  .matchpanel{
+    position:absolute;inset:0;z-index:20;
+    background:rgba(20,32,24,.94);
+    display:none;flex-direction:column;justify-content:center;
+    padding:32px 30px;gap:16px;text-align:center;
+  }
+  .matchpanel.show{display:flex;animation:cardin .25s ease}
+  .matchpanel h2{
+    font-family:var(--display);font-weight:700;text-transform:uppercase;
+    font-size:40px;line-height:1;letter-spacing:.03em;color:var(--amber);text-wrap:balance;
+  }
+  .matchpanel p{font-size:15.5px;line-height:1.6;opacity:.92;max-width:36ch;margin:0 auto}
+  .matchpanel p b{color:var(--amber)}
+  .matchpanel .btn{margin:10px auto 0;min-width:220px}
+  .rules{
+    text-align:left;margin:4px auto 0;max-width:320px;
+    display:flex;flex-direction:column;gap:9px;
+  }
+  .rules li{
+    list-style:none;font-size:14px;line-height:1.5;opacity:.9;
+    padding-left:24px;position:relative;
+  }
+  .rules li::before{
+    content:"";position:absolute;left:2px;top:6px;width:9px;height:9px;border-radius:50%;
+    background:var(--cherry);box-shadow:inset -2px -2px 3px rgba(0,0,0,.35);
+  }
+
+  @media (prefers-reduced-motion:reduce){
+    .home-ball{animation:none}
+    .tapnext{animation:none;opacity:.7}
+    .card,.outcome.show,.matchpanel.show{animation:none}
+  }
+</style>
+
+<div id="app">
+
+  <!-- ================= HOME ================= -->
+  <section class="screen active" id="screen-home">
+    <div class="home-top">
+      <div class="marquee">
+        <h1>Sticky<br>Wicket</h1>
+        <div class="sub">CRICKET, EXPLAINED FOR AMERICAN SPORTS FANS</div>
+      </div>
+      <div class="home-ball" aria-hidden="true"></div>
+    </div>
+    <div class="home-menu">
+      <button class="btn btn-cream" id="btn-learn">Learn the Game</button>
+      <button class="btn btn-red" id="btn-play">Play a Quick Match</button>
+      <div class="hint">New to cricket? Take the 3-minute crash course first &#8212;<br>then step up to the plate. Well&#8230; the crease.</div>
+    </div>
+  </section>
+
+  <!-- ================= LEARN ================= -->
+  <section class="screen" id="screen-learn">
+    <div class="topbar">
+      <button class="btn-ghost" id="learn-home" style="color:var(--ink)">&larr; Menu</button>
+      <span class="eyebrow">Crash Course</span>
+    </div>
+    <div class="deck">
+      <div class="progress" id="learn-progress" aria-hidden="true"></div>
+      <div class="card" id="learn-card"></div>
+      <div class="deck-nav">
+        <button class="btn btn-back" id="learn-back" aria-label="Previous">&larr;</button>
+        <button class="btn btn-red" id="learn-next">Next</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= PLAY ================= -->
+  <section class="screen" id="screen-play">
+    <div class="topbar">
+      <button class="btn-ghost" id="play-home">&larr; Menu</button>
+      <span class="eyebrow" style="color:var(--cream)">Quick Match</span>
+    </div>
+
+    <div class="scorebar">
+      <div class="cell"><span class="lbl">You</span><span class="val" id="sb-score">0</span></div>
+      <div class="cell"><span class="lbl">Target</span><span class="val small" id="sb-target">&#8212;</span></div>
+      <div class="cell"><span class="lbl">Balls Left</span><span class="val" id="sb-balls">12</span></div>
+      <div class="cell"><span class="lbl">Outs</span><span class="outs" id="sb-outs"><i></i><i></i><i></i></span></div>
+    </div>
+
+    <div class="field" id="field">
+      <div class="lane" aria-hidden="true"></div>
+      <div class="linecall" id="linecall"></div>
+      <div class="zone" id="zone" aria-hidden="true"></div>
+      <div class="stumps" id="stumps" aria-hidden="true"><b></b><b></b><b></b></div>
+      <div id="ball" aria-hidden="true"></div>
+      <div class="outcome" id="outcome" role="status">
+        <div class="big" id="outcome-big"></div>
+        <div class="say" id="outcome-say"></div>
+        <div class="tapnext">Tap anywhere for next ball</div>
+      </div>
+    </div>
+
+    <div class="playdock">
+      <button class="btn btn-red" id="btn-swing" disabled>Swing!</button>
+      <div class="dock-hint" id="dock-hint">Tap <b>SWING</b> when the ball fills the ring. Or don't swing &#8212; leaving a bad pitch is a real cricket skill.</div>
+    </div>
+
+    <!-- match intro -->
+    <div class="matchpanel" id="panel-intro">
+      <span class="eyebrow">Bottom of the innings</span>
+      <h2 id="intro-title">The Chase Is On</h2>
+      <p id="intro-story"></p>
+      <ul class="rules">
+        <li><b>Tap SWING</b> when the ball drops into the glowing ring. Perfect timing = home-run distance (a SIX).</li>
+        <li>Watch the call at the top: <b>ON THE STUMPS</b> means you must play it &#8212; leave it and you're bowled. <b>OFF TARGET</b> is safe to let go, like taking a ball.</li>
+        <li>You get <b>12 balls and 3 outs</b>. Beat the target before either runs out.</li>
+      </ul>
+      <button class="btn btn-cream" id="btn-start">Take the Field</button>
+    </div>
+
+    <!-- match result -->
+    <div class="matchpanel" id="panel-result">
+      <span class="eyebrow" id="result-eyebrow">Full time</span>
+      <h2 id="result-title"></h2>
+      <p id="result-story"></p>
+      <button class="btn btn-red" id="btn-rematch">Rematch</button>
+      <button class="btn-ghost" id="btn-result-home">Back to menu</button>
+    </div>
+  </section>
+
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var $ = function(id){ return document.getElementById(id); };
+
+  /* ---------- tiny sound engine ---------- */
+  var AC = null;
+  function ac(){ try{ if(!AC) AC = new (window.AudioContext||window.webkitAudioContext)(); return AC; }catch(e){ return null; } }
+  function blip(freq, dur, type, vol){
+    var c = ac(); if(!c) return;
+    try{
+      var o = c.createOscillator(), g = c.createGain();
+      o.type = type||"triangle"; o.frequency.value = freq;
+      g.gain.setValueAtTime(vol||0.12, c.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + (dur||0.15));
+      o.connect(g); g.connect(c.destination);
+      o.start(); o.stop(c.currentTime + (dur||0.15));
+    }catch(e){}
+  }
+  var sfx = {
+    swing:function(){ blip(190,0.08,"square",0.06); },
+    hit:function(){ blip(240,0.16,"triangle",0.16); blip(480,0.1,"triangle",0.08); },
+    big:function(){ blip(392,0.14,"triangle",0.14); setTimeout(function(){blip(523,0.18,"triangle",0.14);},90); setTimeout(function(){blip(659,0.26,"triangle",0.14);},190); },
+    out:function(){ blip(160,0.22,"sawtooth",0.1); setTimeout(function(){blip(110,0.3,"sawtooth",0.1);},120); },
+    dot:function(){ blip(300,0.06,"sine",0.06); }
+  };
+
+  /* ---------- screens ---------- */
+  var screens = { home:$("screen-home"), learn:$("screen-learn"), play:$("screen-play") };
+  function show(name){
+    for(var k in screens) screens[k].classList.toggle("active", k===name);
+    window.scrollTo(0,0);
+  }
+
+  /* =========================================================
+     LEARN MODE
+  ========================================================= */
+  var artField = '<svg class="art" width="200" height="136" viewBox="0 0 200 136" aria-hidden="true">'
+    +'<ellipse cx="100" cy="58" rx="92" ry="52" fill="#2E6A47"/>'
+    +'<ellipse cx="100" cy="58" rx="92" ry="52" fill="none" stroke="#F5EFDF" stroke-width="2.5" stroke-dasharray="1 6" stroke-linecap="round"/>'
+    +'<rect x="89" y="26" width="22" height="64" rx="3" fill="#D2B078"/>'
+    +'<circle cx="100" cy="32" r="4" fill="#16231B"/><circle cx="100" cy="84" r="4" fill="#16231B"/>'
+    +'<text x="100" y="128" text-anchor="middle" font-size="9" fill="#5A5340" font-family="Arial" letter-spacing="1">THE ROPE = THE FENCE</text>'
+    +'</svg>';
+  var artStumps = '<svg class="art" width="150" height="110" viewBox="0 0 150 110" aria-hidden="true">'
+    +'<rect x="52" y="28" width="9" height="66" rx="4" fill="#CFAF72"/><rect x="70" y="28" width="9" height="66" rx="4" fill="#CFAF72"/><rect x="88" y="28" width="9" height="66" rx="4" fill="#CFAF72"/>'
+    +'<rect x="54" y="21" width="20" height="6" rx="3" fill="#B8955C"/><rect x="76" y="21" width="20" height="6" rx="3" fill="#B8955C"/>'
+    +'<circle cx="26" cy="58" r="11" fill="#C03A2B"/><path d="M20 52 q6 6 0 13 M32 52 q-6 6 0 13" stroke="#F5EFDF" stroke-width="1.6" fill="none"/>'
+    +'<text x="75" y="107" text-anchor="middle" font-size="9" fill="#5A5340" font-family="Arial" letter-spacing="1">HIT THESE = STRIKE THREE</text>'
+    +'</svg>';
+  var artRuns = '<svg class="art" width="210" height="92" viewBox="0 0 210 92" aria-hidden="true">'
+    +'<rect x="80" y="14" width="50" height="56" rx="4" fill="#D2B078"/>'
+    +'<circle cx="105" cy="20" r="4" fill="#16231B"/><circle cx="105" cy="64" r="4" fill="#16231B"/>'
+    +'<circle cx="66" cy="26" r="7" fill="#F5EFDF"/><circle cx="144" cy="58" r="7" fill="#C03A2B"/>'
+    +'<path d="M66 36 q0 20 30 24 M144 48 q0 -20 -30 -24" stroke="#F5EFDF" stroke-width="2" fill="none" stroke-dasharray="4 4" marker-end="none"/>'
+    +'<text x="105" y="88" text-anchor="middle" font-size="9" fill="#5A5340" font-family="Arial" letter-spacing="1">SWAP ENDS = 1 RUN</text>'
+    +'</svg>';
+
+  var LESSONS = [
+    {
+      tag:"Lesson 1 of 7", title:"It's baseball's older cousin",
+      body:"Two teams. One bats, one takes the field. A bat hits a ball, batters score runs, and the defense tries to get them out. If you know baseball, you already know 60% of cricket.",
+      analogy:"<b>The big twist:</b> there are TWO batters on the field at once, standing at opposite ends of a dirt strip. They score by trading places \u2014 think of it as two runners who share every hit."
+    },
+    {
+      tag:"Lesson 2 of 7", title:"The field is a giant oval \u2014 and it's all fair territory",
+      body:"No foul lines. You can hit the ball behind you, sideways, anywhere \u2014 360&deg; of fair ground. In the middle sits the <b>pitch</b>: a 22-yard strip that works like the mound and home plate stretched into a runway, with a batter at each end.",
+      analogy:"<b>Baseball translation:</b> imagine home plate and the pitcher's mound got their own private base path, and the entire stadium \u2014 including the backstop \u2014 is fair territory.",
+      art: artField
+    },
+    {
+      tag:"Lesson 3 of 7", title:"The bowler is the pitcher \u2014 with a running start",
+      body:"The bowler sprints in and slings the ball with a <b>straight arm</b> (no elbow snap allowed), and it usually <b>bounces once</b> before it reaches you. Reading that bounce \u2014 will it skid, spin, or rear up? \u2014 is half the battle of batting.",
+      analogy:"<b>Six pitches = one \"over.\"</b> After every over, a different bowler attacks from the opposite end. It's like a mandatory pitching change every six pitches, forever."
+    },
+    {
+      tag:"Lesson 4 of 7", title:"The wicket: a strike zone made of wood",
+      body:"Behind each batter stand three wooden <b>stumps</b>. If the bowler's delivery hits them, you're out \u2014 <b>\"bowled.\"</b> No arguing with the ump; the strike zone just exploded. You can also be <b>caught</b> on the fly (anywhere \u2014 remember, no foul balls), <b>run out</b> (beaten to the line, like a force play), or <b>LBW</b> \u2014 using your leg to block a ball that was hitting the stumps. That's illegal goaltending, basically.",
+      analogy:"<b>Why batters guard it with their lives:</b> the wicket is a physical, visible strike three standing right behind you on every single pitch.",
+      art: artStumps
+    },
+    {
+      tag:"Lesson 5 of 7", title:"Scoring: singles, doubles\u2026 and home runs worth six",
+      body:"After a hit, the two batters can <b>swap ends</b> \u2014 each swap is 1 run. Hustle and you might get 2 or 3. Smack the ball to the boundary rope on the ground and it's an automatic <b>4</b>. Clear the rope on the fly? That's a <b>6</b> \u2014 cricket's home run.",
+      analogy:"<b>Here's the luxury:</b> there's no strike count. You can defend or let bad balls pass all day without penalty. Batters only swing big when THEY choose to. Imagine a slugger with an infinite number of pitches to wait for his pitch.",
+      art: artRuns
+    },
+    {
+      tag:"Lesson 6 of 7", title:"Outs are gold \u2014 you only get 10, total",
+      body:"Each team bats in one long turn called an <b>innings</b> (yes, with the s). There's no three-outs-and-rotate: your team gets <b>10 outs for the entire innings</b>, and when they're gone, you're done batting. Period.",
+      analogy:"<b>Baseball translation:</b> imagine one giant inning per team per game, with 10 outs. Lose outs cheaply early, and your best hitters never get their shot. That's why a good batter protecting his wicket can bat for hours."
+    },
+    {
+      tag:"Lesson 7 of 7", title:"How you win: set a score, then chase it",
+      body:"In <b>T20</b>, the most popular format, each team faces 120 balls (20 overs). Team 1 bats and posts a score. Team 2 then <b>chases</b> \u2014 beat that score before running out of balls or outs, and you win. Every chase is a two-minute drill that lasts 90 minutes.",
+      analogy:"<b>And that's exactly what you're about to do.</b> The Robo XI have posted a score. Grab a bat \u2014 the chase is on."
+    }
+  ];
+
+  var QUIZ = [
+    { q:"The bowler's delivery smashes into the stumps behind you. What happened?",
+      opts:["Dead ball \u2014 replay the pitch","You're out, no arguments","It counts as a strike, two more to go"],
+      right:1, explain:"<b>Bowled!</b> The stumps are a physical strike zone \u2014 hit them and you're out instantly. That's why batters defend them so fiercely." },
+    { q:"You crush one over the boundary rope on the fly. That's worth\u2026",
+      opts:["4 runs","6 runs","1 run, but you look great"],
+      right:1, explain:"<b>Six!</b> Cricket's home run. Along the ground to the rope is 4; over it on the fly is 6." },
+    { q:"You slice the ball backward, behind the wicket. What's the call?",
+      opts:["Foul ball \u2014 doesn't count","Fair ball \u2014 run!","Automatic out"],
+      right:1, explain:"<b>Fair!</b> There is no foul territory in cricket. The whole oval is in play, which is why fielders stand behind you too." },
+    { q:"What's an \"over\"?",
+      opts:["6 balls from one bowler","A ball hit over the fence","The end of the game"],
+      right:0, explain:"<b>6 balls = 1 over.</b> Then a new bowler takes over from the other end \u2014 a forced pitching change every six pitches." },
+    { q:"How many outs does a team get in its whole innings?",
+      opts:["3, like baseball","10","Unlimited"],
+      right:1, explain:"<b>10 \u2014 for the entire innings.</b> No resets. Outs are the most precious resource in cricket." }
+  ];
+
+  var learnIdx = 0;      // 0..LESSONS.length-1 lessons, then quiz, then done
+  var quizIdx = 0, quizScore = 0, quizAnswered = false, inQuiz = false, learnDone = false;
+
+  function renderProgress(){
+    var total = LESSONS.length + 1; // lessons + quiz
+    var now = inQuiz ? LESSONS.length : learnIdx;
+    var html = "";
+    for(var i=0;i<total;i++){
+      html += '<i class="'+(i<now?"done":(i===now?"now":""))+'"></i>';
+    }
+    $("learn-progress").innerHTML = html;
+  }
+
+  function renderLesson(){
+    inQuiz = false; learnDone = false;
+    var L = LESSONS[learnIdx];
+    $("learn-card").innerHTML =
+      '<span class="tag">'+L.tag+'</span>'
+      +'<h2>'+L.title+'</h2>'
+      +(L.art||"")
+      +'<p>'+L.body+'</p>'
+      +'<div class="analogy">'+L.analogy+'</div>';
+    $("learn-next").textContent = (learnIdx===LESSONS.length-1) ? "Pop Quiz" : "Next";
+    $("learn-back").disabled = (learnIdx===0);
+    renderProgress();
+  }
+
+  function renderQuiz(){
+    inQuiz = true; quizAnswered = false;
+    var Q = QUIZ[quizIdx];
+    var html = '<span class="tag">Pop Quiz &middot; '+(quizIdx+1)+' of '+QUIZ.length+'</span>'
+      +'<div class="quiz-q">'+Q.q+'</div><div class="quiz-opts">';
+    for(var i=0;i<Q.opts.length;i++){
+      html += '<button class="quiz-opt" data-i="'+i+'">'+Q.opts[i]+'</button>';
+    }
+    html += '</div><div id="quiz-explain"></div>';
+    $("learn-card").innerHTML = html;
+    $("learn-next").textContent = "Answer first\u2026";
+    $("learn-back").disabled = true;
+    renderProgress();
+
+    var opts = $("learn-card").querySelectorAll(".quiz-opt");
+    for(var j=0;j<opts.length;j++){
+      opts[j].addEventListener("click", function(){
+        if(quizAnswered) return;
+        quizAnswered = true;
+        var pick = +this.getAttribute("data-i");
+        if(pick===Q.right){ quizScore++; this.classList.add("right"); sfx.hit(); }
+        else { this.classList.add("wrong"); opts[Q.right].classList.add("right"); sfx.dot(); }
+        for(var k=0;k<opts.length;k++) opts[k].disabled = true;
+        $("quiz-explain").innerHTML = '<div class="quiz-explain">'+Q.explain+'</div>';
+        $("learn-next").textContent = (quizIdx===QUIZ.length-1) ? "See My Score" : "Next Question";
+      });
+    }
+  }
+
+  function renderQuizDone(){
+    inQuiz = false; learnDone = true;
+    var verdict, note;
+    if(quizScore===QUIZ.length){ verdict="Perfect game!"; note="You just went 5-for-5. You're more cricket-literate than most Americans will ever be."; }
+    else if(quizScore>=3){ verdict="Solid contact."; note="You went "+quizScore+"-for-"+QUIZ.length+". More than enough to step in against the Robo XI."; }
+    else { verdict="Swing and a miss \u2014 mostly."; note="You went "+quizScore+"-for-"+QUIZ.length+". No sweat: the fastest way to learn is a live chase. Flip back through the lessons any time."; }
+    $("learn-card").innerHTML =
+      '<span class="tag">Crash course complete</span>'
+      +'<h2>'+verdict+'</h2>'
+      +'<p>'+note+'</p>'
+      +'<div class="analogy"><b>Ready for the real thing?</b> The Robo XI have posted a score and the crowd is waiting. Time to chase.</div>';
+    $("learn-next").textContent = "Play a Quick Match";
+    $("learn-back").disabled = false;
+    renderProgress();
+  }
+
+  $("learn-next").addEventListener("click", function(){
+    if(learnDone){ startMatchFlow(); return; }
+    if(inQuiz){
+      if(!quizAnswered) return;
+      quizIdx++;
+      if(quizIdx>=QUIZ.length) renderQuizDone(); else renderQuiz();
+      return;
+    }
+    if(learnIdx===LESSONS.length-1){ quizIdx=0; quizScore=0; renderQuiz(); }
+    else { learnIdx++; renderLesson(); }
+  });
+  $("learn-back").addEventListener("click", function(){
+    if(learnDone){ learnIdx=LESSONS.length-1; renderLesson(); return; }
+    if(learnIdx>0){ learnIdx--; renderLesson(); }
+  });
+
+  /* =========================================================
+     PLAY MODE
+  ========================================================= */
+  var M = null;           // match state
+  var ballAnim = null;    // rAF handle
+  var live = false;       // a delivery is in the air
+  var swung = false;
+
+  var BOWLERS = ["Sparky the pace machine","Gears McGraw","Unit 7, the spin bot","Piston Pete"];
+
+  var matchSeq = 0;
+  function newMatch(){
+    matchSeq++;
+    var target = 16 + Math.floor(Math.random()*9); // 16\u201324
+    M = { id:matchSeq, target:target, need:target+1, score:0, balls:12, outs:0, maxOuts:3, over:[] };
+    $("sb-score").textContent = "0";
+    $("sb-target").textContent = String(M.need);
+    $("sb-balls").textContent = "12";
+    renderOuts();
+    $("stumps").classList.remove("smashed");
+    $("intro-story").innerHTML =
+      "The <b>Robo XI</b> batted first and posted <b>"+target+" runs</b>. "
+      +"You need <b>"+M.need+" to win</b> \u2014 off 12 balls, with 3 outs in hand. "
+      +"Think of it as trailing by "+target+" going into the bottom of the ninth.";
+  }
+
+  function renderOuts(){
+    var dots = $("sb-outs").children;
+    for(var i=0;i<dots.length;i++) dots[i].classList.toggle("gone", i < M.outs);
+  }
+
+  function startMatchFlow(){
+    show("play");
+    stopDelivery();
+    ballEl.style.opacity = "0";
+    awaitingNext = false;
+    $("outcome").classList.remove("show");
+    newMatch();
+    $("panel-result").classList.remove("show");
+    $("panel-intro").classList.add("show");
+  }
+  function bowlLater(delay){
+    var id = M.id;
+    setTimeout(function(){ if(M && M.id===id && !$("panel-intro").classList.contains("show")) bowl(); }, delay);
+  }
+
+  $("btn-start").addEventListener("click", function(){
+    ac(); // unlock audio on user gesture
+    $("panel-intro").classList.remove("show");
+    bowlLater(700);
+  });
+
+  /* ---------- one delivery ---------- */
+  var ballEl = $("ball"), zoneEl = $("zone"), fieldEl = $("field");
+
+  function bowl(){
+    if(M.balls<=0 || M.outs>=M.maxOuts || M.score>=M.need) return;
+    swung = false;
+    var straight = Math.random() < 0.68;
+    var dur = 1150 + Math.random()*550;           // ms, varies "pitch speed"
+    var drift = straight ? 0 : (Math.random()<0.5?-1:1) * (34 + Math.random()*20); // px sideways
+    var d = { straight:straight, dur:dur, drift:drift, t0:null, p:0 };
+    M.current = d;
+
+    var lc = $("linecall");
+    lc.innerHTML = straight ? '<span class="on">&#9679; On the stumps \u2014 play it!</span>'
+                            : '<span class="off">&#9675; Off target \u2014 safe to leave</span>';
+    lc.classList.add("show");
+
+    ballEl.style.opacity = "1";
+    zoneEl.classList.remove("hot");
+    $("btn-swing").disabled = false;
+    live = true;
+
+    var fh = fieldEl.clientHeight;
+    var contactY = fh - 76;                        // zone center-ish
+    var IDEAL = 0.90;
+
+    function frame(ts){
+      if(!live){ return; }
+      if(d.t0===null) d.t0 = ts;
+      var p = (ts - d.t0)/d.dur;
+      d.p = p;
+      if(p>=1.06){ finishNoSwing(); return; }
+      var y = Math.min(p,1.03) * contactY;
+      // little bounce dip mid-pitch
+      var squash = (p>0.5 && p<0.58) ? 0.85 : 1;
+      var scale = 0.55 + p*0.6;
+      var x = d.drift * p;
+      ballEl.style.transform = "translate("+x+"px,"+y+"px) scale("+(scale*squash)+","+scale+")";
+      zoneEl.classList.toggle("hot", Math.abs(p-IDEAL) <= 0.10);
+      ballAnim = requestAnimationFrame(frame);
+    }
+    d.ideal = IDEAL;
+    ballAnim = requestAnimationFrame(frame);
+  }
+
+  function stopDelivery(){
+    live = false;
+    if(ballAnim) cancelAnimationFrame(ballAnim);
+    $("btn-swing").disabled = true;
+    zoneEl.classList.remove("hot");
+    $("linecall").classList.remove("show");
+  }
+
+  /* ---------- outcomes ---------- */
+  function say(runs){
+    var bowler = BOWLERS[Math.floor(Math.random()*BOWLERS.length)];
+    var lines = {
+      6:["HOME RUN! Well \u2014 in cricket that's a SIX: over the rope on the fly. "+bowler+" is fuming.",
+         "Gone! Clean over the fence for SIX. That's a walk-off swing right there."],
+      4:["Smoked along the ground to the rope \u2014 automatic FOUR. Like a ground-rule double that's worth twice as much.",
+         "FOUR! Split the gap and the outfielders never had a chance."],
+      2:["Good contact into the gap \u2014 you and your partner swap ends twice. TWO runs.",
+         "Hustle double! Two swaps of the ends, two runs."],
+      1:["Nudged into space for a quick single. Small ball wins ball games.",
+         "A single \u2014 the batters trade places. Station-to-station cricket."],
+      0:["Solid defense. No run, but your wicket survives \u2014 and there's no strike count, so it costs you nothing.",
+         "Blocked it dead. A dot ball \u2014 zero runs, zero damage."]
+    };
+    var arr = lines[runs];
+    return arr[Math.floor(Math.random()*arr.length)];
+  }
+
+  function resolveSwing(){
+    var d = M.current;
+    var err = Math.abs(d.p - d.ideal);
+    if(!d.straight) err += 0.045;                  // chasing a bad pitch is harder
+    var runs, outMode = null;
+
+    if(err <= 0.035){ runs = (Math.random()<0.75) ? 6 : 4; }
+    else if(err <= 0.075){ runs = 4; }
+    else if(err <= 0.135){ runs = (Math.random()<0.5) ? 2 : 1; }
+    else if(err <= 0.21){
+      if(Math.random() < (d.straight?0.35:0.5)) outMode = "caught";
+      else runs = (Math.random()<0.6) ? 1 : 0;
+    }
+    else {
+      if(d.straight && Math.random()<0.6) outMode = "bowled";
+      else runs = 0;
+    }
+
+    if(outMode) return doOut(outMode);
+    doRuns(runs);
+  }
+
+  function finishNoSwing(){
+    stopDelivery();
+    ballEl.style.opacity = "0";
+    var d = M.current;
+    if(d.straight && Math.random()<0.8){ doOut("bowled-leave"); }
+    else if(d.straight){ doRuns(0, "That one shaved the stumps! You got away with it \u2014 don't leave balls that are on target."); }
+    else { doRuns(0, "Good eye \u2014 you let a bad one go by. No strike count in cricket, so a leave costs you nothing. Like working the count, minus the count."); }
+  }
+
+  function doRuns(runs, customSay){
+    M.score += runs; M.balls--;
+    updateBar();
+    if(runs>=4){ sfx.big(); } else if(runs>0){ sfx.hit(); } else { sfx.dot(); }
+    var bigTxt = runs===6 ? "SIX!" : runs===4 ? "FOUR!" : runs>0 ? "+"+runs : "DOT BALL";
+    showOutcome(bigTxt, customSay || say(runs), false);
+  }
+
+  function doOut(mode){
+    M.outs++; M.balls--;
+    updateBar();
+    sfx.out();
+    var big, msg;
+    if(mode==="bowled" ){ big="BOWLED!"; msg="Swing and a miss \u2014 and the ball crashed into your stumps. That's a strike three you can never argue. Out."; $("stumps").classList.add("smashed"); }
+    else if(mode==="bowled-leave"){ big="BOWLED!"; msg="You left one that was ON THE STUMPS and it flattened them. When the call says play it \u2014 play it!"; $("stumps").classList.add("smashed"); }
+    else { big="CAUGHT!"; msg="Mistimed it \u2014 popped up and the fielder squeezed it. Caught anywhere on the fly is out. Remember: no foul territory."; }
+    showOutcome(big, msg, true);
+  }
+
+  function updateBar(){
+    $("sb-score").textContent = String(M.score);
+    $("sb-balls").textContent = String(M.balls);
+    renderOuts();
+  }
+
+  var awaitingNext = false;
+  function showOutcome(big, msg, isOut){
+    stopDelivery();
+    ballEl.style.opacity = "0";
+    ballEl.style.transform = "translate(0,0) scale(.55)";
+    var need = M.need - M.score;
+    var done = (M.score>=M.need) || (M.balls<=0) || (M.outs>=M.maxOuts);
+    if(!done && need>0){
+      msg += " \u2014 Need "+need+" off "+M.balls+".";
+    }
+    $("outcome-big").textContent = big;
+    $("outcome-big").classList.toggle("out", !!isOut);
+    $("outcome-say").innerHTML = msg;
+    $("outcome").classList.add("show");
+    awaitingNext = true;
+  }
+
+  $("outcome").addEventListener("click", function(){
+    if(!awaitingNext) return;
+    awaitingNext = false;
+    $("outcome").classList.remove("show");
+    $("stumps").classList.remove("smashed");
+    if(M.score>=M.need || M.balls<=0 || M.outs>=M.maxOuts){ endMatch(); }
+    else { bowlLater(350); }
+  });
+
+  function endMatch(){
+    var won = M.score>=M.need;
+    var t = $("result-title"), s = $("result-story"), e = $("result-eyebrow");
+    if(won){
+      e.textContent = "Winner winner";
+      t.textContent = "You chased it down!";
+      s.innerHTML = "Final: <b>you "+M.score+"</b>, Robo XI "+M.target+". You beat the target with "
+        +M.balls+" ball"+(M.balls===1?"":"s")+" to spare \u2014 a successful chase, cricket's version of a walk-off. "
+        +"Somewhere, "+BOWLERS[0]+" is being sent back to the minors.";
+    } else if(M.outs>=M.maxOuts){
+      e.textContent = "Innings over";
+      t.textContent = "All out!";
+      s.innerHTML = "You lost all 3 outs on <b>"+M.score+"</b>, chasing "+M.need+". "
+        +"This is cricket's core lesson: <b>outs are gold</b>. Pick your balls \u2014 defend the straight ones, punish the loose ones.";
+    } else {
+      e.textContent = "Full time";
+      t.textContent = "Fell just short";
+      s.innerHTML = "You finished on <b>"+M.score+"</b>, chasing "+M.need+". Out of balls \u2014 like the clock hitting zero. "
+        +"Next time, hunt boundaries earlier: fours and sixes win chases.";
+    }
+    $("panel-result").classList.add("show");
+  }
+
+  /* ---------- swing input ---------- */
+  function trySwing(){
+    if(!live || swung) return;
+    swung = true;
+    sfx.swing();
+    stopDelivery();
+    ballEl.style.opacity = "0";
+    resolveSwing();
+  }
+  $("btn-swing").addEventListener("click", trySwing);
+  window.addEventListener("keydown", function(ev){
+    if(ev.code==="Space" && screens.play.classList.contains("active")){
+      ev.preventDefault();
+      if(awaitingNext){ $("outcome").click(); } else { trySwing(); }
+    }
+  });
+
+  /* ---------- nav wiring ---------- */
+  $("btn-learn").addEventListener("click", function(){ ac(); learnIdx=0; renderLesson(); show("learn"); });
+  $("btn-play").addEventListener("click", function(){ ac(); startMatchFlow(); });
+  $("learn-home").addEventListener("click", function(){ show("home"); });
+  $("play-home").addEventListener("click", function(){ stopDelivery(); ballEl.style.opacity="0"; $("outcome").classList.remove("show"); $("panel-intro").classList.remove("show"); $("panel-result").classList.remove("show"); show("home"); });
+  $("btn-rematch").addEventListener("click", function(){ $("panel-result").classList.remove("show"); startMatchFlow(); });
+  $("btn-result-home").addEventListener("click", function(){ $("panel-result").classList.remove("show"); show("home"); });
+
+  renderLesson();
+})();
+</script>
+
+</body>
+</html>
